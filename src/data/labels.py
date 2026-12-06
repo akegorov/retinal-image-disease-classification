@@ -95,3 +95,18 @@ def load_eyes(path: Path = ANNOTATIONS_XLSX) -> pd.DataFrame:
     eye_cols = pd.DataFrame(eyes["keywords"].map(eye_labels).tolist())[LABELS]
     eyes = eyes.join(eye_cols.add_prefix("eye_"))
     return eyes.sort_values(["patient_id", "eye"], ignore_index=True)
+
+
+def recompute_patient_labels(eyes: pd.DataFrame) -> pd.DataFrame:
+    """Patient labels ``N..O`` rebuilt from the eye labels of the rows present.
+
+    Use after dropping eyes: a disease seen only on a dropped eye leaves the patient.
+    Same rule as ``patient_labels``; on the full ``load_eyes()`` table nothing changes.
+    """
+    diseases = eyes.groupby("patient_id")[[f"eye_{c}" for c in LABELS[1:]]].transform(
+        "max"
+    )
+    out = eyes.copy()
+    out[LABELS[1:]] = diseases.to_numpy()
+    out["N"] = (diseases.sum(axis=1) == 0).astype(int).to_numpy()
+    return out
