@@ -1,3 +1,9 @@
+"""Generic multilabel training loop.
+
+Models take the input tensor batch["x"] and return logits, so the trainer does not know
+whether x is an embedding or an image.
+"""
+
 import copy
 from collections.abc import Callable
 
@@ -20,6 +26,7 @@ def _forward(
     device: torch.device,
     show_batches: bool = False,
 ) -> tuple[torch.Tensor, torch.Tensor | None]:
+    """Logits and labels (None if the batches have none) over the loader, on CPU."""
     model.to(device).eval()
     logits, labels = [], []
     for batch in tqdm(loader, desc="predict", leave=False, disable=not show_batches):
@@ -48,7 +55,11 @@ def fit(
     validation_metrics: Callable[[np.ndarray], dict[str, float]] | None = None,
     patience: int | None = None,
 ) -> nn.Module:
-    """BCE и AdamW. Возвращаем веса с лучшим macro PR-AUC"""
+    """Train with BCEWithLogitsLoss (+ optional pos_weight) and AdamW.
+
+    Returns the model with the best val macro PR-AUC (better suited to rare classes
+    than ROC-AUC).
+    """
     if pos_weight is not None:
         pos_weight = torch.as_tensor(pos_weight, dtype=torch.float32, device=device)
     criterion = nn.BCEWithLogitsLoss(pos_weight=pos_weight)
