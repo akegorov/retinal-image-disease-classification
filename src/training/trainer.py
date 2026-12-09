@@ -6,6 +6,7 @@ whether x is an embedding or an image.
 
 import copy
 from collections.abc import Callable
+from itertools import islice
 
 import numpy as np
 import torch
@@ -54,12 +55,15 @@ def fit(
     label_names: list[str] = LABELS,
     validation_metrics: Callable[[np.ndarray], dict[str, float]] | None = None,
     patience: int | None = None,
+    steps_per_epoch: int | None = None,
 ) -> nn.Module:
     """Train with BCEWithLogitsLoss (+ optional pos_weight) and AdamW.
 
     Returns the model with the best val macro PR-AUC (better suited to rare classes
     than ROC-AUC).
     """
+    if steps_per_epoch is not None and steps_per_epoch < 1:
+        raise ValueError("steps_per_epoch must be positive")
     if pos_weight is not None:
         pos_weight = torch.as_tensor(pos_weight, dtype=torch.float32, device=device)
     criterion = nn.BCEWithLogitsLoss(pos_weight=pos_weight)
@@ -83,17 +87,27 @@ def fit(
         }
     logger.log_params(setup)
 
+    def batches():
+        while True:
+            yield from train_loader
+
+    stream = batches() if steps_per_epoch is not None else None
+    steps = 0
     best_pr_auc, best_epoch, best_state = -np.inf, 0, None
     bar = tqdm(range(1, epochs + 1), desc="epochs")
     for epoch in bar:
         model.train()
         losses = []
-        for batch in tqdm(train_loader, leave=False, disable=not show_batches):
+        training = (
+            islice(stream, steps_per_epoch) if stream is not None else train_loader
+        )
+        for batch in tqdm(training, leave=False, disable=not show_batches):
             x, y = batch["x"].to(device), batch["labels"].to(device)
             loss = criterion(model(x), y)
             optimizer.zero_grad()
             loss.backward()
             optimizer.step()
+            steps += 1
             losses.append(loss.item())
 
         logits, y_true = _forward(model, val_loader, device, show_batches)
@@ -104,6 +118,7 @@ def fit(
             else compute_metrics(y_true.numpy(), probabilities, label_names=label_names)
         )
         metrics = {
+            "optimizer_steps": steps,
             "train_loss": float(np.mean(losses)),
             "val_loss": criterion(logits.to(device), y_true.to(device)).item(),
             "lr": optimizer.param_groups[0]["lr"],

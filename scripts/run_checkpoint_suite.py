@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 
 from src.training.checkpoint import AUGMENTATIONS
+from src.training.provenance import experiment_fingerprint, verify_fingerprint
 
 
 def main():
@@ -31,6 +32,10 @@ def main():
         "split": "split_v2",
         "size": 224,
     }
+    fingerprint = experiment_fingerprint(plan["split"])
+    for config_path in root.glob("*/config.json"):
+        if (config_path.parent / "metrics.json").exists():
+            verify_fingerprint(json.loads(config_path.read_text()), fingerprint)
     plan_path = root / "plan.json"
     if plan_path.exists():
         previous = json.loads(plan_path.read_text())
@@ -51,6 +56,7 @@ def main():
         folder = root / f"{mode}-s{seed}-f{fraction:g}-{augmentation}"
         if (folder / "metrics.json").exists():
             config = json.loads((folder / "config.json").read_text())
+            verify_fingerprint(config, fingerprint)
             expected = {
                 "mode": mode,
                 "seed": seed,

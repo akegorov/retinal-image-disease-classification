@@ -24,6 +24,7 @@ from src.training.checkpoint import (
     save_predictions,
     training_subset,
 )
+from src.training.provenance import experiment_fingerprint
 from src.training.trainer import fit, predict
 from src.utils.device import get_device
 from src.utils.environment import environment
@@ -49,6 +50,7 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--cache-dir", type=Path)
     parser.add_argument("--patience", type=int)
+    parser.add_argument("--steps-per-epoch", type=int)
 
     args = parser.parse_args()
     if not 0 < args.fraction <= 1 or min(args.epochs, args.batch_size, args.size) <= 0:
@@ -56,7 +58,8 @@ def main():
             "fraction must be in (0, 1]; epochs, batch-size and size must be positive"
         )
     if (
-        args.workers < 0
+        (args.steps_per_epoch is not None and args.steps_per_epoch < 1)
+        or args.workers < 0
         or args.lr <= 0
         or (args.patience is not None and args.patience < 1)
     ):
@@ -71,10 +74,13 @@ def main():
     args.output.mkdir(parents=True, exist_ok=False)
     config = {k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()}
     config["environment"] = environment()
+    config["fingerprint"] = experiment_fingerprint(args.split)
     if args.cache_dir is not None:
         metadata = json.loads((args.cache_dir / "metadata.json").read_text())
         if (
-            metadata["size"] != args.size
+            metadata["preprocessing_sha256"]
+            != hashlib.sha256(Path("src/data/images.py").read_bytes()).hexdigest()
+            or metadata["size"] != args.size
             or metadata["split_sha256"]
             != hashlib.sha256(
                 (SPLITS_DIR / f"{args.split}.csv").read_bytes()
@@ -144,6 +150,7 @@ def main():
                 pos_weight=weights,
                 validation_metrics=lambda probs: patient_metrics(probs, val),
                 patience=args.patience,
+                steps_per_epoch=args.steps_per_epoch,
             )
         torch.save(
             {

@@ -17,6 +17,7 @@ from src.training.checkpoint import (
     save_predictions,
     training_subset,
 )
+from src.training.provenance import experiment_fingerprint, verify_fingerprint
 from src.training.trainer import fit
 
 
@@ -92,6 +93,73 @@ class CheckpointTests(unittest.TestCase):
                 torch.testing.assert_close(cached[0]["x"], direct[0]["x"])
             self.assertEqual(cached[0]["patient_id"], 2)
             self.assertEqual(cached[1]["labels"].sum(), 8)
+            del cached
+
+    def test_equal_step_budget_restarts_loader(self):
+        dataset = EmbeddingDataset(
+            np.ones((4, 2), dtype=np.float32),
+            np.tile([0, 1], (4, 4)).astype(np.float32),
+        )
+        loader = DataLoader(dataset, batch_size=2)
+        with tempfile.TemporaryDirectory() as directory:
+            logger = HistoryLogger(Path(directory))
+            with patch("torch.optim.AdamW.step", autospec=True) as step:
+                fit(
+                    nn.Linear(2, 8),
+                    loader,
+                    loader,
+                    2,
+                    0.001,
+                    torch.device("cpu"),
+                    logger,
+                    steps_per_epoch=5,
+                    validation_metrics=lambda _: {
+                        "pr_auc_macro": 0.5,
+                        "roc_auc_macro": 0.5,
+                    },
+                )
+            self.assertEqual(step.call_count, 10)
+            self.assertEqual([r["optimizer_steps"] for r in logger.history], [5, 10])
+
+    def test_fingerprint_rejects_changed_code_split_and_legacy_runs(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in ("src", "scripts", "splits"):
+                (root / name).mkdir()
+            code = root / "src/augmentation.py"
+            code.write_text("strength = 1")
+            for name in (
+                "run_checkpoint.py",
+                "cache_checkpoint.py",
+                "evaluate_checkpoint.py",
+            ):
+                (root / "scripts" / name).write_text("")
+            split = root / "splits/test.csv"
+            split.write_text("patient_id,split\n1,train\n")
+            annotations = root / "annotations.xlsx"
+            annotations.write_bytes(b"labels")
+            with (
+                patch("src.training.provenance.PROJECT_ROOT", root),
+                patch("src.training.provenance.SPLITS_DIR", root / "splits"),
+                patch("src.training.provenance.ANNOTATIONS_XLSX", annotations),
+            ):
+                original = experiment_fingerprint("test")
+                verify_fingerprint(
+                    {"fingerprint": original}, experiment_fingerprint("test")
+                )
+                with self.assertRaises(ValueError):
+                    verify_fingerprint({}, original)
+                code.write_text("strength = 2")
+                with self.assertRaises(ValueError):
+                    verify_fingerprint(
+                        {"fingerprint": original}, experiment_fingerprint("test")
+                    )
+                code.write_text("strength = 1")
+                split.write_text("patient_id,split\n1,val\n")
+                with self.assertRaises(ValueError):
+                    verify_fingerprint(
+                        {"fingerprint": original}, experiment_fingerprint("test")
+                    )
 
     def test_validation_callback_controls_stopping(self):
         dataset = EmbeddingDataset(
