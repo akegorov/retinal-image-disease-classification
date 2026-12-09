@@ -1,10 +1,5 @@
-"""Generic multilabel training loop.
-
-Models take the input tensor batch["x"] and return logits, so the trainer does not know
-whether x is an embedding or an image.
-"""
-
 import copy
+from collections.abc import Callable
 
 import numpy as np
 import torch
@@ -25,7 +20,6 @@ def _forward(
     device: torch.device,
     show_batches: bool = False,
 ) -> tuple[torch.Tensor, torch.Tensor | None]:
-    """Logits and labels (None if the batches have none) over the loader, on CPU."""
     model.to(device).eval()
     logits, labels = [], []
     for batch in tqdm(loader, desc="predict", leave=False, disable=not show_batches):
@@ -51,12 +45,10 @@ def fit(
     weight_decay: float = 0.01,
     show_batches: bool = False,
     label_names: list[str] = LABELS,
+    validation_metrics: Callable[[np.ndarray], dict[str, float]] | None = None,
+    patience: int | None = None,
 ) -> nn.Module:
-    """Train with BCEWithLogitsLoss (+ optional pos_weight) and AdamW.
-
-    Returns the model with the best val macro PR-AUC (better suited to rare classes
-    than ROC-AUC).
-    """
+    """BCE и AdamW. Возвращаем веса с лучшим macro PR-AUC"""
     if pos_weight is not None:
         pos_weight = torch.as_tensor(pos_weight, dtype=torch.float32, device=device)
     criterion = nn.BCEWithLogitsLoss(pos_weight=pos_weight)
@@ -94,8 +86,11 @@ def fit(
             losses.append(loss.item())
 
         logits, y_true = _forward(model, val_loader, device, show_batches)
-        val = compute_metrics(
-            y_true.numpy(), torch.sigmoid(logits).numpy(), label_names=label_names
+        probabilities = torch.sigmoid(logits).numpy()
+        val = (
+            validation_metrics(probabilities)
+            if validation_metrics is not None
+            else compute_metrics(y_true.numpy(), probabilities, label_names=label_names)
         )
         metrics = {
             "train_loss": float(np.mean(losses)),
@@ -112,6 +107,9 @@ def fit(
         if val["pr_auc_macro"] > best_pr_auc:
             best_pr_auc, best_epoch = val["pr_auc_macro"], epoch
             best_state = copy.deepcopy(model.state_dict())
+
+        if patience is not None and epoch - best_epoch >= patience:
+            break
 
     if best_state is not None:
         model.load_state_dict(best_state)

@@ -1,0 +1,51 @@
+{
+  "labels": [
+    "N",
+    "D",
+    "G",
+    "C",
+    "A",
+    "H",
+    "M",
+    "O"
+  ],
+  "seeds": [
+    42,
+    43,
+    67
+  ],
+  "screening_seed": 42,
+  "selected_augmentation": "brightness",
+  "representative_seed": 42,
+  "thresholds": {
+    "N": 0.2638903856277466,
+    "D": 0.373969167470932,
+    "G": 0.13915027678012848,
+    "C": 0.9840987324714661,
+    "A": 0.8202764391899109,
+    "H": 0.31680408120155334,
+    "M": 0.6947423219680786,
+    "O": 0.2174702286720276
+  },
+  "cohorts": {
+    "test": {
+      "patients": 540,
+      "images": 1075
+    },
+    "train": {
+      "patients": 2431,
+      "images": 4845
+    },
+    "val": {
+      "patients": 520,
+      "images": 1037
+    }
+  },
+  "training": {
+    "size": 224,
+    "epochs": 20,
+    "patience": 5,
+    "lr": 0.0001,
+    "batch_size": 32
+  }
+}
