@@ -31,7 +31,7 @@ def environment() -> dict[str, Any]:
         "env/git_commit": _git("rev-parse", "HEAD"),
         "env/git_dirty": "unknown" if status == "unknown" else bool(status),
         "env/python": platform.python_version(),
-        "env/torch": torch.__version__,
+        "env/torch": str(torch.__version__),
         "env/torchvision": torchvision.__version__,
         "env/numpy": np.__version__,
         "env/sklearn": sklearn.__version__,

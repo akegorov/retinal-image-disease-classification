@@ -1,6 +1,6 @@
 """Torch datasets. Every item is a dict with at least "x" and "labels"."""
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 import numpy as np
@@ -30,20 +30,40 @@ class FundusDataset(Dataset):
         size: int = 224,
         label_cols: Sequence[str] | None = None,
         image_dir: Path = TRAIN_IMAGES_DIR,
+        transform: Callable[[torch.Tensor], torch.Tensor] | None = None,
+        cache_dir: Path | None = None,
     ) -> None:
         self.eyes = eyes_df.reset_index(drop=True)
         cols = EYE_LABELS if label_cols is None else list(label_cols)
         self.labels = torch.tensor(self.eyes[cols].to_numpy(), dtype=torch.float32)
         self.size = size
         self.image_dir = image_dir
+        self.transform = transform
+        self.cache = None
+        if cache_dir is not None:
+            index = (
+                pd.read_csv(cache_dir / "index.csv")
+                .reset_index()
+                .set_index("image")["index"]
+            )
+            self.cache_rows = self.eyes.image.map(index)
+            self.cache = np.load(cache_dir / "images.npy", mmap_mode="r")
+            if self.cache_rows.isna().any() or self.cache.shape[1:] != (size, size, 3):
+                raise ValueError("Кэш не соответствует снимкам или размеру")
 
     def __len__(self) -> int:
         return len(self.eyes)
 
     def __getitem__(self, i: int) -> dict:
         row = self.eyes.iloc[i]
-        img = to_canonical(load_image(self.image_dir / row["image"]), self.size)
+        img = (
+            np.array(self.cache[int(self.cache_rows.iloc[i])], copy=True)
+            if self.cache is not None
+            else to_canonical(load_image(self.image_dir / row["image"]), self.size)
+        )
         x = torch.from_numpy(img).permute(2, 0, 1) / 255
+        if self.transform is not None:
+            x = self.transform(x)
         return {
             "x": (x - IMAGENET_MEAN) / IMAGENET_STD,
             "labels": self.labels[i],
