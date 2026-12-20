@@ -4,16 +4,19 @@ version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
     "comet-ml>=3.58.10",
+    "fastapi>=0.168.3",
     "iterative-stratification>=0.1.9",
     "matplotlib>=3.11.2",
     "numpy>=2.5.4",
     "opencv-python-headless>=5.0.0.93",
     "openpyxl>=3.1.5",
     "pandas>=3.1.1",
+    "pydantic-settings>=2.16.4",
     "scikit-learn>=1.9.1",
     "torch>=2.11",
     "torchvision>=0.26",
     "tqdm>=4.70.1",
+    "uvicorn[standard]>=0.58.0",
 ]
 
 [build-system]
@@ -21,7 +24,7 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = { find = { include = ["src*"] } }
+packages = { find = { include = ["src*", "app*"] } }
 
 [dependency-groups]
 dev = [
