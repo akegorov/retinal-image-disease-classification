@@ -1,6 +1,10 @@
 """Service settings from environment variables and an optional .env file."""
 
+from pathlib import Path
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from src.utils.paths import CHECKPOINTS_DIR
 
 
 class Settings(BaseSettings):
@@ -11,6 +15,7 @@ class Settings(BaseSettings):
     model_name: str = "resnet18-finetune"
     model_architecture: str = "ResNet18 (ImageNet), fine-tuned on ODIR-5K"
     image_size: int = 224
+    model_path: Path = CHECKPOINTS_DIR / "model.pt"
 
 
 settings = Settings()
