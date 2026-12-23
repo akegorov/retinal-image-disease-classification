@@ -1,11 +1,15 @@
 """Service settings from environment variables and an optional .env file."""
 
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
+    database_url: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/app"
+    jwt_secret: SecretStr = Field(min_length=32)
+    access_token_minutes: int = 30
     app_name: str = "Retinal Image Disease Classification"
     app_version: str = "0.1.0"
     model_name: str = "resnet18-finetune"

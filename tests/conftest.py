@@ -1,0 +1,28 @@
+"""Settings and a temporary SQLite database for the API tests."""
+
+import os
+import tempfile
+from collections.abc import Iterator
+from pathlib import Path
+
+_folder = tempfile.TemporaryDirectory()
+_database = Path(_folder.name) / "test.db"
+os.environ["DATABASE_URL"] = f"sqlite+aiosqlite:///{_database}"
+os.environ["JWT_SECRET"] = "test-secret-that-is-long-enough-for-hs256"
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+
+from app.main import app
+from app.models import Base
+
+
+@pytest.fixture
+def client() -> Iterator[TestClient]:
+    engine = create_engine(f"sqlite:///{_database}")
+    Base.metadata.drop_all(engine)
+    Base.metadata.create_all(engine)
+    engine.dispose()
+    with TestClient(app) as test_client:
+        yield test_client
