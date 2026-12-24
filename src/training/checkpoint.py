@@ -77,8 +77,8 @@ class FrozenClassifier(nn.Module):
         return self.head(features)
 
 
-def classifier(mode: str) -> nn.Module:
-    backbone, dimensions = get_backbone()
+def classifier(mode: str, *, pretrained: bool = True) -> nn.Module:
+    backbone, dimensions = get_backbone(pretrained=pretrained)
     if mode == "frozen":
         return FrozenClassifier(backbone, dimensions)
     return nn.Sequential(backbone, nn.Linear(dimensions, len(LABELS)))
