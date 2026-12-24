@@ -1,8 +1,12 @@
 """Pydantic request and response models."""
 
+from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, SecretStr
+
+MAX_INT = 2**31 - 1
+Label = Literal["N", "D", "G", "C", "A", "H", "M", "O"]
 
 
 class ModelInfo(BaseModel):
@@ -19,3 +23,70 @@ class InfoResponse(BaseModel):
 
 class HealthResponse(BaseModel):
     status: Literal["ok"] = "ok"
+
+
+class UserCreate(BaseModel):
+    username: str = Field(
+        min_length=3, max_length=64, pattern=r"^[A-Za-z0-9_.-]+$", examples=["ann"]
+    )
+    password: SecretStr = Field(min_length=8, max_length=128)
+
+
+class UserOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    username: str
+    created_at: datetime
+
+
+class Token(BaseModel):
+    access_token: str
+    token_type: Literal["bearer"] = "bearer"
+
+
+class ScoreOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    label: Label
+    probability: float = Field(examples=[0.81])
+    positive: bool = Field(description="The probability reaches the class threshold.")
+
+
+class PredictionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    created_at: datetime
+    model_name: str
+    left_image: str | None = Field(description="Name of the uploaded file.")
+    right_image: str | None = Field(description="Name of the uploaded file.")
+    latency_ms: float
+    scores: list[ScoreOut]
+
+
+class HistoryQuery(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    limit: int = Field(20, ge=1, le=100)
+    offset: int = Field(0, ge=0, le=MAX_INT)
+    label: Label | None = Field(None, description="Only predictions with this class.")
+    model: str | None = Field(
+        None,
+        max_length=64,
+        pattern=r"^[\w.-]+$",
+        description="Only predictions of this model.",
+    )
+    date_from: date | None = Field(None, description="First day, UTC.")
+    date_to: date | None = Field(None, description="Last day, UTC, inclusive.")
+
+
+class HistoryPage(BaseModel):
+    total: int = Field(description="Predictions that pass the filters, on all pages.")
+    limit: int
+    offset: int
+    items: list[PredictionOut]
+
+
+class DeletedOut(BaseModel):
+    deleted: int
