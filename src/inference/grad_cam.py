@@ -10,7 +10,9 @@ class GradCAM:
         backbone, head = model.eval()
         # Split after layer4. No hooks or shared per-request activations.
         self.features = nn.Sequential(*list(backbone.children())[:-2])
-        self.classifier = nn.Sequential(backbone.avgpool, nn.Flatten(), head)
+        self.classifier = nn.Sequential(
+            backbone.get_submodule("avgpool"), nn.Flatten(), head
+        )
 
     def __call__(
         self, image: torch.Tensor, class_index: int

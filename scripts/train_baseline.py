@@ -132,7 +132,7 @@ def train_head(
         )
 
     device = get_device()
-    head = nn.Linear(x["train"].shape[1], y["train"].shape[1])
+    head: nn.Module = nn.Linear(x["train"].shape[1], y["train"].shape[1])
     head = fit(
         head,
         loader("train", shuffle=True),

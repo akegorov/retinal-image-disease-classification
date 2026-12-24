@@ -5,7 +5,7 @@ whether x is an embedding or an image.
 """
 
 import copy
-from collections.abc import Callable
+from collections.abc import Callable, Sized
 from itertools import islice
 
 import numpy as np
@@ -71,6 +71,10 @@ def fit(
     params = [p for p in model.parameters() if p.requires_grad]
     optimizer = torch.optim.AdamW(params, lr=lr, weight_decay=weight_decay)
 
+    if not isinstance(train_loader.dataset, Sized) or not isinstance(
+        val_loader.dataset, Sized
+    ):
+        raise TypeError("Training and validation datasets must have a length")
     setup = optimizer_params(optimizer) | model_params(model)
     setup |= {
         "loss": type(criterion).__name__,
@@ -111,6 +115,8 @@ def fit(
             losses.append(loss.item())
 
         logits, y_true = _forward(model, val_loader, device, show_batches)
+        if y_true is None:
+            raise ValueError("Validation requires labels")
         probabilities = torch.sigmoid(logits).numpy()
         val = (
             validation_metrics(probabilities)

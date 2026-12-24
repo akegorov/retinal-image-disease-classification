@@ -59,9 +59,18 @@ async def get_current_user(
             algorithms=[ALGORITHM],
             options={"require": ["exp", "sub"]},
         )
+        subject = payload["sub"]
+        if (
+            not isinstance(subject, str)
+            or not subject.isascii()
+            or not subject.isdigit()
+            or len(subject) > 10
+            or not 1 <= int(subject) <= 2**31 - 1
+        ):
+            raise unauthorized("invalid token subject")
     except jwt.InvalidTokenError as error:
         raise unauthorized("invalid or expired token") from error
-    user = await db.get(User, int(payload["sub"]))
+    user = await db.get(User, int(subject))
     if user is None:
         raise unauthorized("user not found")
     return user

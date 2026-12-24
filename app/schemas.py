@@ -59,9 +59,15 @@ class PredictionOut(BaseModel):
     id: int
     created_at: datetime
     model_name: str
-    left_image: str | None = Field(description="Name of the uploaded file.")
-    right_image: str | None = Field(description="Name of the uploaded file.")
-    latency_ms: float
+    left_image: str | None = Field(
+        description="Legacy filename. New predictions return null."
+    )
+    right_image: str | None = Field(
+        description="Legacy filename. New predictions return null."
+    )
+    latency_ms: float = Field(
+        description="Model loading, preprocessing, inference and aggregation in milliseconds."
+    )
     scores: list[ScoreOut]
 
 
@@ -90,3 +96,12 @@ class HistoryPage(BaseModel):
 
 class DeletedOut(BaseModel):
     deleted: int
+
+
+class StatsOut(BaseModel):
+    total_predictions: int
+    mean_latency_ms: float | None = None
+    p50_latency_ms: float | None = None
+    p90_latency_ms: float | None = None
+    p95_latency_ms: float | None = None
+    p99_latency_ms: float | None = None

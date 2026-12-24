@@ -32,7 +32,7 @@ def user(db: Session) -> User:
                 model_name=model,
                 user_id=user_id,
                 left_image="left.jpg",
-                latency_ms=10,
+                latency_ms=10 * day,
                 scores=[
                     PredictionScore(label=k, probability=0.5, positive=k in positive)
                     for k in "NDH"
@@ -44,23 +44,29 @@ def user(db: Session) -> User:
     return ann
 
 
+@pytest.fixture
+def owner(client: TestClient, user: User) -> TestClient:
+    client.headers["Authorization"] = f"Bearer {create_access_token(user.id)}"
+    return client
+
+
 @pytest.mark.parametrize(
     ("query", "total", "ids"),
     [
-        ("", 3, [3, 2, 1]),
-        ("limit=1&offset=1", 3, [2]),
-        ("offset=5", 3, []),
+        ("", 2, [2, 1]),
+        ("limit=1&offset=1", 2, [1]),
+        ("offset=5", 2, []),
         ("label=D", 2, [2, 1]),
         ("label=G", 0, []),
         ("label=D&model=b", 1, [2]),
-        ("date_from=2026-01-02", 2, [3, 2]),
+        ("date_from=2026-01-02", 1, [2]),
         ("date_from=2026-01-02&date_to=2026-01-02", 1, [2]),
     ],
 )
 def test_filters_and_pages(
-    client: TestClient, user: User, query: str, total: int, ids: list[int]
+    owner: TestClient, query: str, total: int, ids: list[int]
 ) -> None:
-    page = client.get(f"/history?{query}").json()
+    page = owner.get(f"/history?{query}").json()
     assert page["total"] == total
     assert [item["id"] for item in page["items"]] == ids
 
@@ -77,21 +83,22 @@ def test_filters_and_pages(
         "model=%00",
     ],
 )
-def test_query_validation(client: TestClient, query: str) -> None:
-    assert client.get(f"/history?{query}").status_code == 422
+def test_query_validation(owner: TestClient, query: str) -> None:
+    assert owner.get(f"/history?{query}").status_code == 422
 
 
-def test_one_prediction(client: TestClient, user: User) -> None:
-    prediction = client.get("/history/2").json()
+def test_one_prediction(owner: TestClient) -> None:
+    prediction = owner.get("/history/2").json()
     assert prediction["model_name"] == "b"
     assert [s["label"] for s in prediction["scores"] if s["positive"]] == ["D", "H"]
-    assert client.get("/history/99").status_code == 404
-    assert client.get("/history/99999999999").status_code == 422
+    assert owner.get("/history/99").status_code == 404
+    assert owner.get("/history/99999999999").status_code == 422
 
 
 def test_delete_needs_token(client: TestClient, user: User) -> None:
     assert client.delete("/history").status_code == 401
-    assert client.get("/history").json()["total"] == 3
+    for path in ("/history", "/history/1", "/stats"):
+        assert client.get(path).status_code == 401
 
 
 def test_delete_removes_only_own_predictions(
@@ -99,6 +106,19 @@ def test_delete_removes_only_own_predictions(
 ) -> None:
     headers = {"Authorization": f"Bearer {create_access_token(user.id)}"}
     assert client.delete("/history", headers=headers).json() == {"deleted": 2}
-    assert [item["id"] for item in client.get("/history").json()["items"]] == [3]
+    assert client.get("/history", headers=headers).json()["total"] == 0
+    assert db.get(Prediction, 3) is not None
     assert db.scalar(select(func.count()).select_from(PredictionScore)) == 3
     assert client.delete("/history", headers=headers).json() == {"deleted": 0}
+
+
+def test_stats_and_ownership(owner: TestClient) -> None:
+    assert owner.get("/history/3").status_code == 404
+    assert owner.get("/stats").json() == {
+        "total_predictions": 2,
+        "mean_latency_ms": 15,
+        "p50_latency_ms": 15,
+        "p90_latency_ms": 19,
+        "p95_latency_ms": 19.5,
+        "p99_latency_ms": 19.9,
+    }

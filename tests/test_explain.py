@@ -93,7 +93,7 @@ class ExplainTests(unittest.TestCase):
         with patch.object(self, "png", b"invalid"):
             self.assertEqual(self.post().status_code, 400)
         for limit in ("MAX_BYTES", "MAX_PIXELS"):
-            with patch(f"app.routers.explain.{limit}", 10):
+            with patch(f"app.routers.images.{limit}", 10):
                 self.assertEqual(self.post().status_code, 413)
 
     def test_unavailable_checkpoint_does_not_break_service(self):

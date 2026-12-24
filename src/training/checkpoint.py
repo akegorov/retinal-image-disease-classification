@@ -105,7 +105,7 @@ class HistoryLogger(ConsoleLogger):
     def __init__(self, folder: Path):
         super().__init__(print_every=1)
         self.folder = folder
-        self.history = []
+        self.history: list[dict[str, float]] = []
 
     def log_metrics(self, metrics, step=None, epoch=None):
         super().log_metrics(metrics, step, epoch)

@@ -7,29 +7,16 @@ import cv2
 import numpy as np
 import torch
 
+from app.services.model import load_model
 from src.data.datasets import fundus_tensor
 from src.data.images import to_canonical
 from src.data.labels import LABELS
 from src.inference.grad_cam import GradCAM
-from src.training.checkpoint import classifier
 
 
 @lru_cache(maxsize=1)
 def load_explainer(path: Path, size: int) -> GradCAM:
-    checkpoint = torch.load(path, map_location="cpu", weights_only=True)
-    config = checkpoint["config"]
-    if (
-        config["mode"] != "finetune"
-        or config["size"] != size
-        or checkpoint["labels"] != LABELS
-    ):
-        raise ValueError("Incompatible checkpoint mode, input size or label order")
-    model = classifier("finetune", pretrained=False)
-    model.load_state_dict(checkpoint["state_dict"])
-    for name, tensor in model.state_dict().items():
-        if tensor.is_floating_point() and not torch.isfinite(tensor).all():
-            raise ValueError(f"Non-finite values in checkpoint tensor {name}")
-    return GradCAM(model)
+    return GradCAM(load_model(path, size))
 
 
 def explain_image(

@@ -97,7 +97,7 @@ def mask_known_stamp(rgb: np.ndarray, regions: pd.DataFrame) -> np.ndarray:
     projected = cv2.resize(
         pad_to_square(mask), (224, 224), interpolation=cv2.INTER_AREA
     )
-    return cv2.dilate(np.uint8(projected > 0), np.ones((3, 3), dtype=np.uint8))
+    return cv2.dilate((projected > 0).astype(np.uint8), np.ones((3, 3), dtype=np.uint8))
 
 
 def summarize(output: Path) -> None:

@@ -61,7 +61,8 @@ def eye_labels(keywords: str | Iterable[str]) -> dict[str, int]:
     """Eye labels from a raw keywords cell or a list of keywords."""
     if isinstance(keywords, str):
         keywords = split_keywords(keywords)
-    return _labels({keyword_to_label(kw) for kw in keywords} - {None, "N"})
+    labels = map(keyword_to_label, keywords)
+    return _labels({label for label in labels if label is not None and label != "N"})
 
 
 def patient_labels(left: dict[str, int], right: dict[str, int]) -> dict[str, int]:
