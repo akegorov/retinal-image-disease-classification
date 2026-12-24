@@ -3,17 +3,27 @@ name = "retinal-image-disease-classification"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
+    "alembic>=1.20.1",
+    "asyncpg>=0.32.0",
     "comet-ml>=3.58.10",
+    "fastapi>=0.168.3",
     "iterative-stratification>=0.1.9",
     "matplotlib>=3.11.2",
     "numpy>=2.5.4",
     "opencv-python-headless>=5.0.0.93",
     "openpyxl>=3.1.5",
     "pandas>=3.1.1",
+    "pillow>=13.0.0",
+    "pwdlib[argon2]>=0.4.2",
+    "pydantic-settings>=2.16.4",
+    "pyjwt>=2.15.1",
+    "python-multipart>=0.0.37",
     "scikit-learn>=1.9.1",
+    "sqlalchemy[asyncio]>=2.1.10",
     "torch>=2.11",
     "torchvision>=0.26",
     "tqdm>=4.70.1",
+    "uvicorn[standard]>=0.58.0",
 ]
 
 [build-system]
@@ -21,13 +31,28 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = { find = { include = ["src*"] } }
+packages = { find = { include = ["src*", "app*"] } }
 
 [dependency-groups]
 dev = [
+    "aiosqlite>=0.22.1",
+    "httpx2>=2.18.1",
     "jupyterlab>=4.6.5",
     "kaggle>=2.2.5",
+    "mypy==2.5.0",
     "pre-commit>=4.7.0",
+    "pytest>=9.2.0",
+    "ruff==0.17.3",
     "seaborn>=0.13.2",
     "six>=1.17.0",
 ]
+
+[tool.pytest.ini_options]
+pythonpath = ["scripts"]
+
+[tool.mypy]
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["pandas.*", "sklearn.*", "torchvision.*", "iterstrat.*", "tqdm.*"]
+ignore_missing_imports = true

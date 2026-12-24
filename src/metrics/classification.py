@@ -28,7 +28,13 @@ def compute_metrics(
     y_true, y_prob = np.asarray(y_true), np.asarray(y_prob)
     y_pred = y_prob >= (0.5 if thresholds is None else thresholds)
 
-    per_class = {"roc_auc": [], "pr_auc": [], "f1": [], "precision": [], "recall": []}
+    per_class: dict[str, list[float]] = {
+        "roc_auc": [],
+        "pr_auc": [],
+        "f1": [],
+        "precision": [],
+        "recall": [],
+    }
     for t, p, pred in zip(y_true.T, y_prob.T, y_pred.T):
         has_both = 0 < t.sum() < len(t)
         per_class["roc_auc"].append(roc_auc_score(t, p) if has_both else np.nan)

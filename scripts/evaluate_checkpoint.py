@@ -48,11 +48,11 @@ def evaluate(folder: Path, split: str):
                 .reset_index()
                 .set_index("image")["index"]
             )
-            dataset = EmbeddingDataset(
+            dataset: EmbeddingDataset | FundusDataset = EmbeddingDataset(
                 np.asarray(features[table.image.map(index).to_numpy()]),
                 table[EYE_LABELS].to_numpy(),
             )
-            model = torch.nn.Linear(features.shape[1], len(LABELS))
+            model: torch.nn.Module = torch.nn.Linear(features.shape[1], len(LABELS))
         else:
             dataset = FundusDataset(table, size=config["size"], cache_dir=cache)
             model = classifier(config["mode"])

@@ -210,7 +210,10 @@ def export_tables(root: Path, results: pd.DataFrame, destination: Path) -> None:
 def execute_notebook(path: Path, report_dir: Path) -> None:
     notebook = nbformat.read(path, as_version=4)
     manager = KernelManager(kernel_name="python3")
-    manager.kernel_spec.argv = [
+    spec = manager.kernel_spec
+    if spec is None:
+        raise RuntimeError("Missing python3 kernel specification")
+    spec.argv = [
         sys.executable,
         "-m",
         "ipykernel_launcher",

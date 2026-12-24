@@ -17,6 +17,16 @@ IMAGENET_STD = torch.tensor([0.229, 0.224, 0.225]).view(3, 1, 1)
 EYE_LABELS: list[str] = [f"eye_{label}" for label in LABELS]
 
 
+def fundus_tensor(
+    img: np.ndarray, transform: Callable[[torch.Tensor], torch.Tensor] | None = None
+) -> torch.Tensor:
+    """Convert a canonical RGB image to the normalized model input."""
+    x = torch.from_numpy(img).permute(2, 0, 1) / 255
+    if transform is not None:
+        x = transform(x)
+    return (x - IMAGENET_MEAN) / IMAGENET_STD
+
+
 class FundusDataset(Dataset):
     """Canonical (crop, pad, resize), ImageNet-normalized fundus images from ``load_eyes``.
 
@@ -61,11 +71,8 @@ class FundusDataset(Dataset):
             if self.cache is not None
             else to_canonical(load_image(self.image_dir / row["image"]), self.size)
         )
-        x = torch.from_numpy(img).permute(2, 0, 1) / 255
-        if self.transform is not None:
-            x = self.transform(x)
         return {
-            "x": (x - IMAGENET_MEAN) / IMAGENET_STD,
+            "x": fundus_tensor(img, self.transform),
             "labels": self.labels[i],
             "patient_id": int(row["patient_id"]),
             "eye": row["eye"],

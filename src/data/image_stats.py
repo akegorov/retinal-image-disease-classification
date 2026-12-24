@@ -22,9 +22,10 @@ def image_stats(path: Path) -> dict[str, Any]:
     stats (sharpness, optic disc position, 16x16 hash) on the 512 canonical image.
     """
     data = path.read_bytes()
-    img = cv2.cvtColor(
-        cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB
-    )
+    decoded = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
+    if decoded is None:
+        raise ValueError(f"Cannot decode {path}")
+    img = cv2.cvtColor(decoded, cv2.COLOR_BGR2RGB)
     h, w = img.shape[:2]
     mask = fundus_mask(img)
     k = max(4, min(h, w) // 40)
