@@ -42,11 +42,17 @@ bash start.sh
 
 При первом запуске скрипт создаёт `.env`, устанавливает модель и запускает API и PostgreSQL. Остановить сервис можно командой `docker compose down`.
 
+API применяет миграции при запуске. Для ручного запуска выполните `docker compose exec api alembic upgrade head`. Загружать начальные данные не нужно, достаточно зарегистрироваться через `POST /auth/register`.
+
+Для запуска тестов выполните `uv run pytest -q` из корня проекта. Тесты используют отдельную базу SQLite.
+
 Откройте [Swagger UI](http://localhost:8000/docs) или запросите информацию о модели:
 
 ```bash
 curl http://localhost:8000/info
 ```
+
+Ожидаемый ответ - `200 OK` и JSON с описанием сервиса и модели (`"name": "resnet18-finetune"` в поле `model`).
 
 ## API
 
