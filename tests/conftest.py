@@ -1,5 +1,6 @@
 """Settings and a temporary SQLite database for the API tests."""
 
+import asyncio
 import os
 import tempfile
 from collections.abc import Iterator
@@ -30,5 +31,8 @@ def client() -> Iterator[TestClient]:
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     engine.dispose()
-    with TestClient(app) as test_client:
-        yield test_client
+    try:
+        with TestClient(app) as test_client:
+            yield test_client
+    finally:
+        asyncio.run(app_engine.dispose())

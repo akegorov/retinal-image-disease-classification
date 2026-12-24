@@ -1,4 +1,5 @@
 from datetime import UTC, datetime
+from multiprocessing import get_context
 
 import pytest
 from fastapi.testclient import TestClient
@@ -7,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import create_access_token
 from app.config import settings
+from app.main import app
 from app.models import Prediction, PredictionScore, User
 
 
@@ -54,7 +56,6 @@ def owner(client: TestClient, user: User) -> TestClient:
     ("query", "total", "ids"),
     [
         ("", 2, [2, 1]),
-        ("limit=1&offset=1", 2, [1]),
         ("offset=5", 2, []),
         ("label=D", 2, [2, 1]),
         ("label=G", 0, []),
@@ -69,6 +70,16 @@ def test_filters_and_pages(
     page = owner.get(f"/history?{query}").json()
     assert page["total"] == total
     assert [item["id"] for item in page["items"]] == ids
+
+
+def test_consecutive_pages(owner: TestClient) -> None:
+    ids = []
+    for offset in (0, 1):
+        page = owner.get(f"/history?label=D&limit=1&offset={offset}").json()
+        assert page["total"] == 2
+        assert len(page["items"]) == 1
+        ids.append(page["items"][0]["id"])
+    assert ids == [2, 1]
 
 
 @pytest.mark.parametrize(
@@ -96,9 +107,21 @@ def test_one_prediction(owner: TestClient) -> None:
 
 
 def test_delete_needs_token(client: TestClient, user: User) -> None:
-    assert client.delete("/history").status_code == 401
+    headers = {"Authorization": f"Bearer {create_access_token(user.id)}"}
+    before = client.get("/history", headers=headers).json()
+    assert before["total"] == 2
+    for invalid in ({}, {"Authorization": "Bearer invalid"}):
+        assert client.delete("/history", headers=invalid).status_code == 401
+        assert client.get("/history", headers=headers).json() == before
     for path in ("/history", "/history/1", "/stats"):
         assert client.get(path).status_code == 401
+
+
+def _check_empty_history(headers: dict[str, str]) -> None:
+    with TestClient(app) as client:
+        response = client.get("/history", headers=headers)
+        assert response.status_code == 200
+        assert response.json()["total"] == 0
 
 
 def test_delete_removes_only_own_predictions(
@@ -110,6 +133,12 @@ def test_delete_removes_only_own_predictions(
     assert db.get(Prediction, 3) is not None
     assert db.scalar(select(func.count()).select_from(PredictionScore)) == 3
     assert client.delete("/history", headers=headers).json() == {"deleted": 0}
+
+    # Start a fresh API process against the same SQLite file.
+    process = get_context("spawn").Process(target=_check_empty_history, args=(headers,))
+    process.start()
+    process.join()
+    assert process.exitcode == 0
 
 
 def test_stats_and_ownership(owner: TestClient) -> None:
