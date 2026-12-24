@@ -65,8 +65,9 @@ def variants(image: Path, regions: pd.DataFrame) -> tuple[np.ndarray, np.ndarray
         control[y + window.start + offset, x] = 1
     if not mask.any() or control.sum() != mask.sum() or (control & mask).any():
         raise ValueError(f"Invalid timestamp or control mask for {image}")
-    return tuple(
-        cv2.inpaint(original, m, 2, cv2.INPAINT_TELEA) for m in (mask, control)
+    return (
+        cv2.inpaint(original, mask, 2, cv2.INPAINT_TELEA),
+        cv2.inpaint(original, control, 2, cv2.INPAINT_TELEA),
     )
 
 

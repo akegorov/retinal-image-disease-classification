@@ -11,7 +11,7 @@ from src.utils.paths import CHECKPOINTS_DIR
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    database_url: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/app"
+    database_url: str
     jwt_secret: SecretStr = Field(min_length=32)
     access_token_minutes: int = 30
     app_name: str = "Retinal Image Disease Classification"
